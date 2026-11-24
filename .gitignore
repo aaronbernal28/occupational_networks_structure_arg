@@ -224,3 +224,6 @@ main.*
 !main.tex
 images_new/
 data/raw/base_enespersonas.csv
+
+# Local LaTeX manuscript / docs
+docs/
