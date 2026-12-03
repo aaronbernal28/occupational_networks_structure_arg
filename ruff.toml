@@ -1,0 +1,6 @@
+line-length = 100
+target-version = "py312"
+builtins = ["snakemake"]
+
+[format]
+indent-style = "tab"
