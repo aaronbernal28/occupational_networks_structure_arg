@@ -7,15 +7,42 @@ import numpy as np
 from networkx.algorithms.community import louvain_communities, modularity
 
 
+def local_modularity_weighted(
+	graph: nx.Graph,
+	nodes: set[int],
+	gamma: float = 1.0,
+) -> float:
+	"""
+	Compute the weighted local modularity contribution of a single community.
+	"""
+	strength_total: float = float(sum(dict(graph.degree(weight="weight")).values()))
+	if strength_total == 0.0:
+		return 0.0
+
+	strength_community: float = float(sum(graph.degree(node, weight="weight") for node in nodes))
+	internal_weight: float = float(
+		sum(
+			graph[node][neighbor].get("weight", 1.0)
+			for node in nodes
+			for neighbor in graph.neighbors(node)
+			if neighbor in nodes
+		)
+	)
+
+	fraction_real: float = internal_weight / strength_total
+	fraction_expected: float = (strength_community / strength_total) ** 2
+	return fraction_real - (gamma * fraction_expected)
+
+
 def louvain_partition(
 	graph: nx.Graph, resolution: float = 1.0, seed: int = 28
 ) -> tuple[dict[int, int], float]:
 	"""
-	Run Louvain and return the partition map plus modularity.
+	Run Louvain and return the partition map (sorted by descending local modularity) plus modularity.
 	"""
 	communities_list: list[set[int]] = sorted(
 		louvain_communities(graph, weight="weight", resolution=resolution, seed=seed),
-		key=lambda c: (-len(c), min(c)),
+		key=lambda c: (-local_modularity_weighted(graph, c, gamma=1.0), -len(c), min(c)),
 	)
 
 	# Convert to dict format: node -> community_id
