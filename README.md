@@ -33,9 +33,15 @@ A central finding is that gender segregation has a topological counterpart: occu
 
 ```text
 occupational_networks_structure_arg/
+├── Snakefile                          # Snakemake pipeline orchestration and target rules
+├── config.yaml                        # Central Snakemake paths, seeds, and plot parameters
 ├── config.py                          # Configuration file with paths and parameters
+├── pyproject.toml                     # Python package metadata (PEP 517/621)
+├── ruff.toml                          # Ruff linter and tab-indentation formatter config
 ├── requirements.txt                   # Python dependencies
 ├── run_all_scripts.py                 # Execute complete pipeline
+├── rules/                             # Modular Snakemake rule definitions (*.smk)
+├── workflow/schemas/                  # JSON Schema validation for config.yaml
 ├── data/
 │   ├── raw/                           # Raw survey data and node lists
 │   │   ├── base_enespersonas_2021.csv
@@ -99,6 +105,10 @@ pip install -r requirements.txt
 	```
 
 2. **Run the complete analysis pipeline**:
+	```bash
+	snakemake --cores 6
+	```
+	Or run the legacy runner script:
 	```bash
 	python -m run_all_scripts.py
 	```
