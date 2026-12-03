@@ -11,6 +11,7 @@ import src.communities as comm
 import src.data_loader as dl
 import src.graph_construction as gc
 import src.plotting as pl
+from src import metrics
 
 if TYPE_CHECKING:
 	from snakemake.script import Snakemake
@@ -70,8 +71,9 @@ def _run_pipeline(
 		target_partition=0,
 		weight_function=gc.weighted_hidalgo_proximity_weight,
 	)
-	density: float = float(nx.density(ciuo_projection))
-	print(f"CIUO custom projection density: {density:.6f}")
+	ciuo_projection = gc.graph_sort_nodes_by_id(ciuo_projection)
+	projection_metrics: dict[str, int | float | None] = metrics.summarize_graph(ciuo_projection)
+	metrics.log_graph_metrics("CIUO Hidalgo projection", projection_metrics)
 
 	projection_gexf_path.parent.mkdir(parents=True, exist_ok=True)
 	nx.write_gexf(ciuo_projection, projection_gexf_path)
@@ -126,8 +128,7 @@ def _run_pipeline(
 	modularity_ciuo: float
 	best_resolution: float
 	communities_ciuo, modularity_ciuo, best_resolution = comm.best_louvain_partition_random(
-		ciuo_projection,
-		seed=louvain_seed,
+		ciuo_projection, seed=louvain_seed
 	)
 	num_communities: int = len(set(communities_ciuo.values()))
 	print(f"CIUO modularity score: {modularity_ciuo:.4f}")
