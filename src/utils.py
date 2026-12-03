@@ -1,19 +1,30 @@
 import ast
+import re
 from functools import lru_cache
+from typing import Any
+
+_NP_FLOAT_PATTERN: re.Pattern[str] = re.compile(r"np\.float\d*\(([^)]+)\)")
+
 
 @lru_cache(maxsize=1000)
-def parse_color_from_string(color_str: str):
-	parsed = ast.literal_eval(color_str)
-	if hasattr(parsed, '__iter__') and not isinstance(parsed, str):
+def parse_color_from_string(color_str: str) -> tuple[float, ...] | str | Any:
+	"""Parse a serialized color string, including NumPy 2.x float reprs, plain tuples, hex, and named colors."""
+	cleaned: str = _NP_FLOAT_PATTERN.sub(r"\1", color_str)
+	try:
+		parsed: Any = ast.literal_eval(cleaned)
+	except (ValueError, SyntaxError):
+		return color_str
+	if hasattr(parsed, "__iter__") and not isinstance(parsed, str):
 		return tuple(float(x) for x in parsed)
 	return parsed
 
-def parse_color(color_value):
-	"""Parse color value from CSV (can be string tuple or already a tuple)."""
+
+def parse_color(color_value: Any) -> tuple[float, ...] | str | Any:
+	"""Parse color value from CSV (can be string tuple, NumPy repr, hex/named color, or already a tuple)."""
 	if isinstance(color_value, str):
 		return parse_color_from_string(color_value)
 	# If it's already a tuple/list/array, ensure it's a regular tuple
-	if hasattr(color_value, '__iter__') and not isinstance(color_value, str):
+	if hasattr(color_value, "__iter__") and not isinstance(color_value, str):
 		return tuple(float(x) for x in color_value)
 	return color_value
 
