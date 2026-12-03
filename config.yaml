@@ -1,0 +1,40 @@
+paths:
+  raw:
+    enes_2019: "data/raw/base_enespersonas.csv"
+    enes_2021: "data/raw/base_enespersonas_2021.csv"
+    nodelist_caes: "data/raw/nodelist_caes.csv"
+    nodelist_ciuo: "data/raw/nodelist_ciuo.csv"
+    isco_en: "data/raw/ISCO.xlsx - ISCO_08.csv"
+  processed:
+    enes: "data/processed/base_enespersonas.csv"
+    nodelist_caes: "data/processed/nodelist_caes.csv"
+    nodelist_ciuo: "data/processed/nodelist_ciuo.csv"
+    nodelist_ciuo_communities: "data/processed/nodelist_ciuo_communities.csv"
+  gephi:
+    projection_gexf: "data/gephi/06_ciuo_projection_custom.gexf"
+  images:
+    top_caes: "images/00_top_caes_workers.png"
+    top_ciuo: "images/00_top_ciuo_workers.png"
+    bipartite: "images/02_bipartite_colored_groups.png"
+    projection_by_group: "images/06_custom_ciuo_projection_by_group.png"
+    projection_louvain: "images/06_custom_ciuo_louvain.png"
+    community_dist: "images/06_custom_ciuo_community_distribution.png"
+    female_pct: "images/06_ciuo_female_pct.png"
+    age_mean: "images/06_ciuo_age_mean.png"
+    public_sector_pct: "images/06_ciuo_public_sector_pct.png"
+    edge_correlation: "images/14_ciuo_edge_correlation.png"
+
+seeds:
+  bipartite_seed: 28
+  louvain_seed: 45
+
+plot:
+  factor_node_size: 0.6
+  node_size_exponent: 0.8
+  edge_alpha: 0.1
+  node_alpha: 0.7
+  highlight_communities:
+    - 0
+    - 2
+    - 6
+    - 7

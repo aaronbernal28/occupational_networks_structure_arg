@@ -1,0 +1,130 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+description: "Configuration schema for the Argentine occupational networks Snakemake workflow"
+type: object
+required:
+  - paths
+  - seeds
+  - plot
+properties:
+  paths:
+    type: object
+    required:
+      - raw
+      - processed
+      - gephi
+      - images
+    properties:
+      raw:
+        type: object
+        required:
+          - enes_2019
+          - enes_2021
+          - nodelist_caes
+          - nodelist_ciuo
+          - isco_en
+        properties:
+          enes_2019:
+            type: string
+          enes_2021:
+            type: string
+          nodelist_caes:
+            type: string
+          nodelist_ciuo:
+            type: string
+          isco_en:
+            type: string
+      processed:
+        type: object
+        required:
+          - enes
+          - nodelist_caes
+          - nodelist_ciuo
+          - nodelist_ciuo_communities
+        properties:
+          enes:
+            type: string
+          nodelist_caes:
+            type: string
+          nodelist_ciuo:
+            type: string
+          nodelist_ciuo_communities:
+            type: string
+      gephi:
+        type: object
+        required:
+          - projection_gexf
+        properties:
+          projection_gexf:
+            type: string
+      images:
+        type: object
+        required:
+          - top_caes
+          - top_ciuo
+          - bipartite
+          - projection_by_group
+          - projection_louvain
+          - community_dist
+          - female_pct
+          - age_mean
+          - public_sector_pct
+          - edge_correlation
+        properties:
+          top_caes:
+            type: string
+          top_ciuo:
+            type: string
+          bipartite:
+            type: string
+          projection_by_group:
+            type: string
+          projection_louvain:
+            type: string
+          community_dist:
+            type: string
+          female_pct:
+            type: string
+          age_mean:
+            type: string
+          public_sector_pct:
+            type: string
+          edge_correlation:
+            type: string
+  seeds:
+    type: object
+    required:
+      - bipartite_seed
+      - louvain_seed
+    properties:
+      bipartite_seed:
+        type: integer
+      louvain_seed:
+        type: integer
+  plot:
+    type: object
+    required:
+      - factor_node_size
+      - node_size_exponent
+      - edge_alpha
+      - node_alpha
+      - highlight_communities
+    properties:
+      factor_node_size:
+        type: number
+        exclusiveMinimum: 0
+      node_size_exponent:
+        type: number
+        exclusiveMinimum: 0
+      edge_alpha:
+        type: number
+        minimum: 0
+        maximum: 1
+      node_alpha:
+        type: number
+        minimum: 0
+        maximum: 1
+      highlight_communities:
+        type: array
+        items:
+          type: integer
+          minimum: 0
