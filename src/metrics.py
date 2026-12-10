@@ -580,3 +580,101 @@ def compute_sparsity_diagnostics(
 	)
 
 	return pd.DataFrame(rows, columns=["category", "metric", "count", "total", "share", "value"])
+
+
+def compute_intrasector_gender_examples(
+	enes_df: pd.DataFrame,
+	nodelist_caes_df: pd.DataFrame,
+	nodelist_ciuo_df: pd.DataFrame,
+	sector_ids: tuple[int, ...] = (8600, 8401, 8501, 4000),
+	min_occ_workers: int = 15,
+	caes_col: str = "v182caes",
+	ciuo_col: str = "v183ciuo",
+	sex_col: str = "v109",
+) -> pd.DataFrame:
+	"""Compute occupational female-% spread within selected CAES sectors vs each sector mean."""
+	out_columns: list[str] = [
+		"sector_id",
+		"sector_label",
+		"sector_n_workers",
+		"sector_female_pct",
+		"occ_id",
+		"occ_label",
+		"occ_n_workers",
+		"occ_female_pct",
+		"diff_from_sector_pp",
+	]
+
+	sex_numeric: pd.Series = pd.to_numeric(enes_df[sex_col], errors="coerce")
+	valid_mask: pd.Series = (
+		sex_numeric.isin([1, 2]) & enes_df[caes_col].notna() & enes_df[ciuo_col].notna()
+	)
+	valid_df: pd.DataFrame = enes_df.loc[valid_mask, [caes_col, ciuo_col]].copy()
+	if valid_df.empty:
+		return pd.DataFrame(columns=out_columns)
+
+	valid_df[caes_col] = pd.to_numeric(valid_df[caes_col], errors="coerce").astype(np.int64)
+	valid_df[ciuo_col] = pd.to_numeric(valid_df[ciuo_col], errors="coerce").astype(np.int64)
+	valid_df["is_female"] = (sex_numeric.loc[valid_mask] == 2).to_numpy(dtype=np.float64)
+
+	if caes_col in nodelist_caes_df.columns:
+		caes_label_series: pd.Series = nodelist_caes_df.set_index(caes_col)["caeslabel"]
+	else:
+		caes_label_series = nodelist_caes_df["caeslabel"]
+	caes_labels: dict[int, str] = {
+		int(k): str(v) for k, v in caes_label_series.items() if pd.notna(k) and pd.notna(v)
+	}
+
+	if ciuo_col in nodelist_ciuo_df.columns:
+		ciuo_label_series: pd.Series = nodelist_ciuo_df.set_index(ciuo_col)["ciuolabel"]
+	else:
+		ciuo_label_series = nodelist_ciuo_df["ciuolabel"]
+	ciuo_labels: dict[int, str] = {
+		int(k): str(v) for k, v in ciuo_label_series.items() if pd.notna(k) and pd.notna(v)
+	}
+
+	rows: list[dict[str, str | int | float]] = []
+	for sector_id in sector_ids:
+		sec_df: pd.DataFrame = valid_df.loc[valid_df[caes_col] == int(sector_id)]
+		if sec_df.empty:
+			continue
+
+		sec_n: int = len(sec_df)
+		sec_female_pct: float = float(sec_df["is_female"].mean() * 100.0)
+		sec_label: str = caes_labels.get(int(sector_id), f"Sector {sector_id}")
+
+		occ_grouped: pd.DataFrame = (
+			sec_df.groupby(ciuo_col, as_index=False)
+			.agg(
+				occ_n_workers=("is_female", "size"),
+				occ_female_share=("is_female", "mean"),
+			)
+			.loc[lambda d: d["occ_n_workers"] >= int(min_occ_workers)]
+		)
+		if occ_grouped.empty:
+			continue
+
+		occ_grouped["occ_female_pct"] = occ_grouped["occ_female_share"] * 100.0
+		occ_grouped = occ_grouped.sort_values(
+			by=["occ_female_pct", "occ_n_workers"],
+			ascending=[False, False],
+		)
+
+		for _, occ_row in occ_grouped.iterrows():
+			occ_id: int = int(occ_row[ciuo_col])
+			occ_pct: float = float(occ_row["occ_female_pct"])
+			rows.append(
+				{
+					"sector_id": int(sector_id),
+					"sector_label": sec_label,
+					"sector_n_workers": sec_n,
+					"sector_female_pct": sec_female_pct,
+					"occ_id": occ_id,
+					"occ_label": ciuo_labels.get(occ_id, f"Occupation {occ_id}"),
+					"occ_n_workers": int(occ_row["occ_n_workers"]),
+					"occ_female_pct": occ_pct,
+					"diff_from_sector_pp": occ_pct - sec_female_pct,
+				}
+			)
+
+	return pd.DataFrame(rows, columns=out_columns)

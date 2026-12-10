@@ -447,31 +447,40 @@ class BiCMBackbone:
 
 		return pvals
 
-	def extract(self, alpha: float = 0.05, fdr: bool = True) -> nx.Graph:
-		"""Extract statistically validated co-occurrence backbone with optional BH FDR."""
-		if self.prob_matrix_ is None:
-			raise RuntimeError("BiCMBackbone must be fitted with .fit() before calling .extract().")
-
-		graph: nx.Graph = nx.Graph()
-		graph.add_nodes_from(self._col_labels)
-
+	def _cooccurring_pairs(
+		self,
+	) -> tuple[npt.NDArray[np.intp], npt.NDArray[np.intp], npt.NDArray[np.int64]]:
+		"""Return upper-triangular index pairs and observed co-occurrence counts for v_obs > 0."""
 		n_cols: int = len(self._col_labels)
 		if n_cols < 2:
-			return gc.graph_sort_nodes_by_id(graph)
+			empty_idx: npt.NDArray[np.intp] = np.empty(0, dtype=np.intp)
+			empty_cnt: npt.NDArray[np.int64] = np.empty(0, dtype=np.int64)
+			return empty_idx, empty_idx, empty_cnt
 
 		v_obs_matrix: npt.NDArray[np.int64] = self.biadj_.T @ self.biadj_
 		triu_u: npt.NDArray[np.intp]
 		triu_v: npt.NDArray[np.intp]
 		triu_u, triu_v = np.triu_indices(n_cols, k=1)
 		v_obs_pairs: npt.NDArray[np.int64] = v_obs_matrix[triu_u, triu_v]
-
 		tested_mask: npt.NDArray[np.bool_] = v_obs_pairs > 0
-		if not np.any(tested_mask):
-			return gc.graph_sort_nodes_by_id(graph)
+		return triu_u[tested_mask], triu_v[tested_mask], v_obs_pairs[tested_mask]
 
-		u_tested: npt.NDArray[np.intp] = triu_u[tested_mask]
-		v_tested: npt.NDArray[np.intp] = triu_v[tested_mask]
-		v_obs_tested: npt.NDArray[np.int64] = v_obs_pairs[tested_mask]
+	def compute_pair_pvalues(
+		self,
+	) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
+		"""Compute raw Poisson-binomial p-values and BH-FDR q-values for all co-occurring pairs."""
+		if self.prob_matrix_ is None:
+			raise RuntimeError(
+				"BiCMBackbone must be fitted with .fit() before calling .compute_pair_pvalues()."
+			)
+
+		u_tested: npt.NDArray[np.intp]
+		v_tested: npt.NDArray[np.intp]
+		v_obs_tested: npt.NDArray[np.int64]
+		u_tested, v_tested, v_obs_tested = self._cooccurring_pairs()
+		if u_tested.size == 0:
+			empty_f: npt.NDArray[np.float64] = np.empty(0, dtype=np.float64)
+			return empty_f, empty_f.copy()
 
 		pvals: npt.NDArray[np.float64] = self._pair_pvalues_batch(
 			self.prob_matrix_,
@@ -480,6 +489,26 @@ class BiCMBackbone:
 			v_obs_tested,
 		)
 		qvals: npt.NDArray[np.float64] = stats.false_discovery_control(pvals, method="bh")
+		return pvals, qvals
+
+	def extract(self, alpha: float = 0.05, fdr: bool = True) -> nx.Graph:
+		"""Extract statistically validated co-occurrence backbone with optional BH FDR."""
+		if self.prob_matrix_ is None:
+			raise RuntimeError("BiCMBackbone must be fitted with .fit() before calling .extract().")
+
+		graph: nx.Graph = nx.Graph()
+		graph.add_nodes_from(self._col_labels)
+
+		u_tested: npt.NDArray[np.intp]
+		v_tested: npt.NDArray[np.intp]
+		v_obs_tested: npt.NDArray[np.int64]
+		u_tested, v_tested, v_obs_tested = self._cooccurring_pairs()
+		if u_tested.size == 0:
+			return gc.graph_sort_nodes_by_id(graph)
+
+		pvals: npt.NDArray[np.float64]
+		qvals: npt.NDArray[np.float64]
+		pvals, qvals = self.compute_pair_pvalues()
 
 		criterion: npt.NDArray[np.float64] = qvals if fdr else pvals
 		keep_mask: npt.NDArray[np.bool_] = criterion < alpha
