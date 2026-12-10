@@ -1,19 +1,27 @@
 """Unit tests for backbone extraction and resampling validation engines."""
 
+from pathlib import Path
+
+import matplotlib
 import networkx as nx
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
+import pytest
 
 import src.communities as comm
 import src.graph_construction as gc
+import src.plotting as pl
 from src.backbones import (
 	BiCMBackbone,
 	DisparityBackbone,
 	build_filtered_hidalgo_projection,
 	compute_rca_biadjacency,
 )
+from src.metrics import compute_intrasector_gender_examples
 from src.resampling import PermutationResult, PermutationTester, RespondentBootstrapper
+
+matplotlib.use("Agg")
 
 
 def _make_synthetic_enes_df() -> pd.DataFrame:
@@ -325,3 +333,273 @@ def test_respondent_bootstrapper_runs_and_clamps_workers() -> None:
 	assert ((edge_ret_df["retention_prob"] >= 0.0) & (edge_ret_df["retention_prob"] <= 1.0)).all()
 	weights_nonneg: npt.NDArray[np.bool_] = edge_ret_df["boot_weight_mean"].to_numpy() >= 0.0
 	assert np.all(weights_nonneg)
+
+
+def test_bicm_compute_pair_pvalues_matches_extract() -> None:
+	"""BiCMBackbone.compute_pair_pvalues returns valid (pvals, qvals) consistent with extract()."""
+	biadj_bin: pd.DataFrame = pd.DataFrame(
+		[
+			[1, 1, 0, 0],
+			[1, 1, 0, 0],
+			[0, 0, 1, 1],
+			[0, 0, 1, 1],
+			[1, 0, 1, 0],
+		],
+		index=[10, 20, 30, 40, 50],
+		columns=[1001, 1002, 1003, 1004],
+	)
+	unfitted: BiCMBackbone = BiCMBackbone(biadj_bin)
+	with pytest.raises(RuntimeError):
+		unfitted.compute_pair_pvalues()
+
+	model: BiCMBackbone = unfitted.fit(tol=1e-9)
+	pvals: npt.NDArray[np.float64]
+	qvals: npt.NDArray[np.float64]
+	pvals, qvals = model.compute_pair_pvalues()
+	assert pvals.ndim == 1
+	assert pvals.shape == qvals.shape
+	assert pvals.size > 0
+	assert np.all((pvals >= 0.0) & (pvals <= 1.0))
+	assert np.all((qvals >= 0.0) & (qvals <= 1.0))
+	assert np.all(qvals + 1e-12 >= pvals)
+
+	bb_raw: nx.Graph = model.extract(alpha=0.5, fdr=False)
+	bb_fdr: nx.Graph = model.extract(alpha=0.5, fdr=True)
+	assert bb_raw.number_of_edges() == int(np.sum(pvals < 0.5))
+	assert bb_fdr.number_of_edges() == int(np.sum(qvals < 0.5))
+
+
+def test_compute_intrasector_gender_examples() -> None:
+	"""compute_intrasector_gender_examples returns exact sector means, occ shares, and labels."""
+	enes_df: pd.DataFrame = _make_synthetic_enes_df()
+	caes_df: pd.DataFrame = pd.DataFrame(
+		[
+			{"v182caes": 100, "caeslabel": "Health care"},
+			{"v182caes": 200, "caeslabel": "Construction"},
+		]
+	)
+	ciuo_df: pd.DataFrame = pd.DataFrame(
+		[
+			{"v183ciuo": 10001, "ciuolabel": "Nursing Professionals"},
+			{"v183ciuo": 10002, "ciuolabel": "General Office Clerks"},
+			{"v183ciuo": 10003, "ciuolabel": "Bricklayers"},
+			{"v183ciuo": 10004, "ciuolabel": "Painters"},
+		]
+	)
+	examples: pd.DataFrame = compute_intrasector_gender_examples(
+		enes_df=enes_df,
+		nodelist_caes_df=caes_df,
+		nodelist_ciuo_df=ciuo_df,
+		sector_ids=(100, 200),
+		min_occ_workers=5,
+	)
+	expected_cols: list[str] = [
+		"sector_id",
+		"sector_label",
+		"sector_n_workers",
+		"sector_female_pct",
+		"occ_id",
+		"occ_label",
+		"occ_n_workers",
+		"occ_female_pct",
+		"diff_from_sector_pp",
+	]
+	assert list(examples.columns) == expected_cols
+	assert len(examples) == 4
+	assert set(examples["sector_label"].tolist()) == {"Health care", "Construction"}
+	assert (examples["occ_n_workers"] >= 5).all()
+	assert np.allclose(
+		examples["diff_from_sector_pp"].to_numpy(),
+		examples["occ_female_pct"].to_numpy() - examples["sector_female_pct"].to_numpy(),
+		atol=1e-12,
+	)
+
+
+def test_rule19_diagnostic_plotting_functions(tmp_path: Path) -> None:
+	"""All 4 Rule 19 plotting functions render non-empty PNGs cleanly with custom DPI."""
+	rng: np.random.Generator = np.random.default_rng(42)
+
+	# 1. Cross-survey homophily plot
+	out_cross: Path = tmp_path / "19_cross_survey_homophily.png"
+	pl.plot_cross_survey_homophily(
+		x_eval=rng.uniform(0.0, 100.0, size=30),
+		y_nbr_eval=rng.uniform(0.0, 100.0, size=30),
+		node_sizes=rng.integers(1, 50, size=30).astype(np.float64),
+		null_samples=rng.normal(0.0, 0.07, size=200),
+		observed_r=0.4438,
+		node_null_mean=-0.02,
+		node_null_std=0.07,
+		node_z=6.35,
+		within_sector_mean=0.4184,
+		within_sector_std=0.045,
+		output_path=out_cross,
+		dpi=150,
+	)
+	assert out_cross.exists() and out_cross.stat().st_size > 1000
+
+	# 2. Intrasector gender divergence plot
+	specs_df: pd.DataFrame = pd.DataFrame(
+		[
+			{
+				"specification": "all_unweighted_hidalgo",
+				"label": "All occs",
+				"observed_r": 0.592,
+				"within_sector_null_mean": 0.598,
+				"within_sector_null_std": 0.041,
+				"within_sector_z": -0.14,
+			},
+			{
+				"specification": "occ_n_ge_10",
+				"label": "Occ n >= 10",
+				"observed_r": 0.786,
+				"within_sector_null_mean": 0.870,
+				"within_sector_null_std": 0.011,
+				"within_sector_z": -7.33,
+			},
+			{
+				"specification": "all_worker_weighted",
+				"label": "Worker-weighted",
+				"observed_r": 0.890,
+				"within_sector_null_mean": 0.944,
+				"within_sector_null_std": 0.003,
+				"within_sector_z": -18.92,
+			},
+		]
+	)
+	examples_df: pd.DataFrame = pd.DataFrame(
+		[
+			{
+				"sector_id": 8600,
+				"sector_label": "Health care",
+				"sector_female_pct": 71.4,
+				"occ_label": "Medical Secretaries",
+				"occ_female_pct": 91.8,
+			},
+			{
+				"sector_id": 8600,
+				"sector_label": "Health care",
+				"sector_female_pct": 71.4,
+				"occ_label": "Car, Taxi and Van Drivers",
+				"occ_female_pct": 12.5,
+			},
+			{
+				"sector_id": 4000,
+				"sector_label": "Construction",
+				"sector_female_pct": 3.9,
+				"occ_label": "House Builders",
+				"occ_female_pct": 12.5,
+			},
+			{
+				"sector_id": 4000,
+				"sector_label": "Construction",
+				"sector_female_pct": 3.9,
+				"occ_label": "Carpenters",
+				"occ_female_pct": 0.0,
+			},
+		]
+	)
+	out_intra: Path = tmp_path / "19_intrasector_gender_divergence.png"
+	pl.plot_intrasector_gender_divergence(
+		specs_df=specs_df,
+		examples_df=examples_df,
+		output_path=out_intra,
+		dpi=150,
+	)
+	assert out_intra.exists() and out_intra.stat().st_size > 1000
+
+	# 3. Sparsity and bootstrap edge retention plot
+	sparsity_df: pd.DataFrame = pd.DataFrame(
+		[
+			{
+				"category": "bipartite_edges",
+				"metric": "weight_eq_1",
+				"count": 1783,
+				"total": 3107,
+				"share": 0.5739,
+			},
+			{
+				"category": "projected_edges",
+				"metric": "singleton_only_edges",
+				"count": 21924,
+				"total": 33455,
+				"share": 0.6553,
+			},
+			{
+				"category": "projected_edges",
+				"metric": "singleton_only_weight_share",
+				"count": 21924,
+				"total": 33455,
+				"share": 0.3879,
+			},
+			{
+				"category": "projected_edges",
+				"metric": "weight_ge_1_involving_n_obs_le_2",
+				"count": 27,
+				"total": 28,
+				"share": 0.9643,
+			},
+		]
+	)
+	boot_edges_df: pd.DataFrame = pd.DataFrame(
+		{
+			"u": np.arange(1, 41),
+			"v": np.arange(101, 141),
+			"retention_prob": np.concatenate(
+				[rng.uniform(0.3, 0.8, size=25), rng.uniform(0.75, 1.0, size=15)]
+			),
+		}
+	)
+	singleton_mask: npt.NDArray[np.bool_] = np.array([True] * 25 + [False] * 15, dtype=bool)
+	out_sparse: Path = tmp_path / "19_sparsity_and_bootstrap_retention.png"
+	pl.plot_sparsity_and_bootstrap_retention(
+		sparsity_df=sparsity_df,
+		bootstrap_edges_df=boot_edges_df,
+		singleton_edge_mask=singleton_mask,
+		output_path=out_sparse,
+		dpi=150,
+	)
+	assert out_sparse.exists() and out_sparse.stat().st_size > 1000
+
+	# 4. BiCM FDR diagnostics plot
+	backbone_df: pd.DataFrame = pd.DataFrame(
+		[
+			{
+				"method": "Hidalgo (baseline)",
+				"n_edges": 33455,
+				"modularity_q": 0.448,
+				"homophily_r": 0.592,
+				"ari_vs_baseline": 1.0,
+				"edge_recall_vs_hidalgo": 1.0,
+			},
+			{
+				"method": "Serrano disparity (alpha=0.05)",
+				"n_edges": 3768,
+				"modularity_q": 0.681,
+				"homophily_r": 0.571,
+				"ari_vs_baseline": 0.685,
+				"edge_recall_vs_hidalgo": 0.113,
+			},
+			{
+				"method": "BiCM (raw w>=1, alpha=0.05)",
+				"n_edges": 0,
+				"modularity_q": 0.0,
+				"homophily_r": np.nan,
+				"ari_vs_baseline": 0.0,
+				"edge_recall_vs_hidalgo": 0.0,
+			},
+		]
+	)
+	bicm_pvals: dict[str, npt.NDArray[np.float64]] = {
+		"BiCM raw (w >= 1)": np.geomspace(2e-5, 0.9, 500),
+		"BiCM threshold (w >= 2)": np.geomspace(5e-5, 0.9, 300),
+		"BiCM RCA >= 1": np.geomspace(1e-4, 0.9, 400),
+	}
+	out_bicm: Path = tmp_path / "19_bicm_fdr_diagnostics.png"
+	pl.plot_bicm_fdr_diagnostics(
+		backbone_df=backbone_df,
+		bicm_pvalues_map=bicm_pvals,
+		bicm_alpha=0.05,
+		output_path=out_bicm,
+		dpi=150,
+	)
+	assert out_bicm.exists() and out_bicm.stat().st_size > 1000
