@@ -23,6 +23,16 @@ paths:
     age_mean: "images/06_ciuo_age_mean.png"
     public_sector_pct: "images/06_ciuo_public_sector_pct.png"
     edge_correlation: "images/14_ciuo_edge_correlation.png"
+    homophily_validation: "images/17_homophily_validation.png"
+    projection_robustness: "images/18_projection_robustness.png"
+  validation:
+    homophily_specs: "data/validation/17_homophily_specifications.csv"
+    variance_decomp: "data/validation/17_variance_decomposition.csv"
+    sparsity_audit: "data/validation/18_sparsity_audit.csv"
+    support_sensitivity: "data/validation/18_support_sensitivity.csv"
+    bootstrap_summary: "data/validation/18_bootstrap_summary.csv"
+    bootstrap_edges: "data/validation/18_bootstrap_edge_retention.csv"
+    backbone_comparison: "data/validation/18_backbone_comparison.csv"
 
 seeds:
   bipartite_seed: 28
@@ -38,3 +48,14 @@ plot:
     - 2
     - 6
     - 7
+
+validation:
+  seed: 42
+  n_perms: 1000
+  n_bootstrap: 200
+  bootstrap_louvain_samples: 1
+  bootstrap_louvain_resolution: 1.0
+  min_occ_counts: [1, 5, 10, 20]
+  min_cell_weights: [1, 2, 3, 5]
+  disparity_alphas: [0.01, 0.05, 0.10]
+  bicm_alpha: 0.05
