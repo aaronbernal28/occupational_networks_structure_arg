@@ -73,6 +73,10 @@ properties:
           - edge_correlation
           - homophily_validation
           - projection_robustness
+          - cross_survey_homophily
+          - intrasector_gender_divergence
+          - sparsity_bootstrap_retention
+          - bicm_fdr_diagnostics
         properties:
           top_caes:
             type: string
@@ -98,6 +102,14 @@ properties:
             type: string
           projection_robustness:
             type: string
+          cross_survey_homophily:
+            type: string
+          intrasector_gender_divergence:
+            type: string
+          sparsity_bootstrap_retention:
+            type: string
+          bicm_fdr_diagnostics:
+            type: string
       validation:
         type: object
         required:
@@ -108,6 +120,8 @@ properties:
           - bootstrap_summary
           - bootstrap_edges
           - backbone_comparison
+          - intrasector_examples
+          - bicm_pvalues_summary
         properties:
           homophily_specs:
             type: string
@@ -123,6 +137,10 @@ properties:
             type: string
           backbone_comparison:
             type: string
+          intrasector_examples:
+            type: string
+          bicm_pvalues_summary:
+            type: string
   seeds:
     type: object
     required:
@@ -136,12 +154,16 @@ properties:
   plot:
     type: object
     required:
+      - dpi
       - factor_node_size
       - node_size_exponent
       - edge_alpha
       - node_alpha
       - highlight_communities
     properties:
+      dpi:
+        type: integer
+        minimum: 72
       factor_node_size:
         type: number
         exclusiveMinimum: 0
