@@ -202,6 +202,7 @@ def _run_validation(
 	n_perms: int,
 	min_occ_counts: list[int],
 	min_cell_weights: list[int],
+	dpi: int = pl.DEFAULT_DPI,
 ) -> None:
 	"""Run homophily specification suite, variance decomposition, and validation figure export."""
 	caes_col: str = cfg.DATA_ENES_PISAC["col_caes_id"]
@@ -472,6 +473,7 @@ def _run_validation(
 		specs_df=specs_df,
 		variance_df=variance_df,
 		output_path=fig_homophily_path,
+		dpi=dpi,
 	)
 	print(f"Saved homophily validation figure to {fig_homophily_path}")
 
@@ -487,6 +489,7 @@ def main(
 	n_perms: int = DEFAULT_N_PERMS,
 	min_occ_counts: list[int] | None = None,
 	min_cell_weights: list[int] | None = None,
+	dpi: int = pl.DEFAULT_DPI,
 	log_path: Path | None = None,
 ) -> None:
 	"""Run homophily validation in standalone or Snakemake mode."""
@@ -527,6 +530,7 @@ def main(
 			n_perms=n_perms,
 			min_occ_counts=resolved_occ_counts,
 			min_cell_weights=resolved_cell_weights,
+			dpi=dpi,
 		)
 
 	if log_path is not None:
@@ -552,6 +556,7 @@ if "snakemake" in globals():
 		n_perms=int(snakemake.params.n_perms),
 		min_occ_counts=[int(x) for x in snakemake.params.min_occ_counts],
 		min_cell_weights=[int(x) for x in snakemake.params.min_cell_weights],
+		dpi=int(snakemake.params.dpi),
 		log_path=Path(snakemake.log[0]) if snakemake.log else None,
 	)
 elif __name__ == "__main__":

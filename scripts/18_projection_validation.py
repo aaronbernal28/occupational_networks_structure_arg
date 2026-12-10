@@ -224,6 +224,7 @@ def _run_pipeline(
 	disparity_alphas: list[float],
 	bicm_alpha: float,
 	n_jobs: int,
+	dpi: int = pl.DEFAULT_DPI,
 ) -> None:
 	"""Execute all projection sparsity, support sensitivity, bootstrap, and backbone checks."""
 	caes_id: str = cfg.DATA_ENES_PISAC["col_caes_id"]
@@ -415,6 +416,7 @@ def _run_pipeline(
 		bootstrap_df=draws_df,
 		backbone_df=backbone_df,
 		output_path=fig_robustness_path,
+		dpi=dpi,
 	)
 	print(f"Saved projection robustness figure to {fig_robustness_path}")
 
@@ -439,6 +441,7 @@ def main(
 	disparity_alphas: list[float] | None = None,
 	bicm_alpha: float = DEFAULT_BICM_ALPHA,
 	threads: int = DEFAULT_THREADS,
+	dpi: int = pl.DEFAULT_DPI,
 	log_path: Path | None = None,
 ) -> None:
 	"""Load processed inputs and execute Rule 18 projection validation."""
@@ -508,6 +511,7 @@ def main(
 				disparity_alphas=alphas,
 				bicm_alpha=bicm_alpha,
 				n_jobs=resolved_threads,
+				dpi=dpi,
 			)
 			log_file.flush()
 		return
@@ -533,6 +537,7 @@ def main(
 			disparity_alphas=alphas,
 			bicm_alpha=bicm_alpha,
 			n_jobs=resolved_threads,
+			dpi=dpi,
 		)
 
 
@@ -557,6 +562,7 @@ if "snakemake" in globals():
 		disparity_alphas=[float(x) for x in snakemake.params.disparity_alphas],
 		bicm_alpha=float(snakemake.params.bicm_alpha),
 		threads=int(snakemake.threads),
+		dpi=int(snakemake.params.dpi),
 		log_path=Path(snakemake.log[0]) if snakemake.log else None,
 	)
 elif __name__ == "__main__":
