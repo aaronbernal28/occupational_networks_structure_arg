@@ -1377,3 +1377,367 @@ def compute_and_plot_edge_correlation(
 		plt.close()
 	else:
 		plt.show()
+
+
+def _extract_variance_metrics(variance_df: pd.DataFrame) -> dict[str, float]:
+	"""Parse variance decomposition metrics from either tidy (metric, value) or wide single-row DataFrame."""
+	if variance_df.empty:
+		msg: str = "variance_df must not be empty."
+		raise ValueError(msg)
+	if {"metric", "value"}.issubset(variance_df.columns):
+		metrics: dict[str, float] = {}
+		for _, row in variance_df.iterrows():
+			key: str = str(row["metric"])
+			val: float = float(pd.to_numeric(row["value"], errors="coerce"))
+			metrics[key] = val
+		return metrics
+	first_row: pd.Series = variance_df.iloc[0]
+	wide_metrics: dict[str, float] = {}
+	for col in variance_df.columns:
+		parsed: float = float(pd.to_numeric(first_row[col], errors="coerce"))
+		if np.isfinite(parsed):
+			wide_metrics[str(col)] = parsed
+	return wide_metrics
+
+
+def plot_homophily_validation(
+	specs_df: pd.DataFrame,
+	variance_df: pd.DataFrame,
+	output_path: Path,
+	figsize: tuple[float, float] = (12.0, 5.5),
+	font_size: int = 12,
+) -> None:
+	"""Plot specification-level homophily vs permutation nulls (Panel A) and variance decomposition (Panel B)."""
+	required_spec_cols: set[str] = {
+		"specification",
+		"observed_r",
+		"node_label_null_mean",
+		"node_label_null_std",
+		"within_sector_null_mean",
+		"within_sector_null_std",
+	}
+	missing_cols: set[str] = required_spec_cols - set(specs_df.columns)
+	if missing_cols:
+		msg: str = f"specs_df missing required columns: {sorted(missing_cols)}"
+		raise ValueError(msg)
+
+	out_path: Path = Path(output_path)
+	out_path.parent.mkdir(parents=True, exist_ok=True)
+
+	fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=figsize)
+
+	# Panel A: Dot-whisker comparison across homophily specifications
+	df_plot: pd.DataFrame = specs_df.iloc[::-1].reset_index(drop=True)
+	y_pos: np.ndarray = np.arange(len(df_plot), dtype=np.float64)
+	labels_series: pd.Series = (
+		df_plot["label"] if "label" in df_plot.columns else df_plot["specification"]
+	)
+	y_labels: list[str] = [str(item) for item in labels_series.tolist()]
+
+	obs_r: np.ndarray = pd.to_numeric(df_plot["observed_r"], errors="coerce").to_numpy(
+		dtype=np.float64
+	)
+	nl_mean: np.ndarray = pd.to_numeric(df_plot["node_label_null_mean"], errors="coerce").to_numpy(
+		dtype=np.float64
+	)
+	nl_ci: np.ndarray = 1.96 * pd.to_numeric(
+		df_plot["node_label_null_std"], errors="coerce"
+	).to_numpy(dtype=np.float64)
+	ws_mean: np.ndarray = pd.to_numeric(
+		df_plot["within_sector_null_mean"], errors="coerce"
+	).to_numpy(dtype=np.float64)
+	ws_ci: np.ndarray = 1.96 * pd.to_numeric(
+		df_plot["within_sector_null_std"], errors="coerce"
+	).to_numpy(dtype=np.float64)
+
+	ax_a.axvline(0.0, color="#666666", linestyle=":", linewidth=1.2, alpha=0.8)
+	ax_a.scatter(
+		obs_r,
+		y_pos + 0.18,
+		color="#c0392b",
+		marker="o",
+		s=60,
+		zorder=4,
+		label="Observed r",
+	)
+	ax_a.errorbar(
+		nl_mean,
+		y_pos,
+		xerr=nl_ci,
+		fmt="s",
+		color="#3b6998",
+		ecolor="#3b6998",
+		elinewidth=1.6,
+		capsize=3.5,
+		markersize=5.5,
+		zorder=3,
+		label="Node-label null (mean +/- 1.96 SD)",
+	)
+	ax_a.errorbar(
+		ws_mean,
+		y_pos - 0.18,
+		xerr=ws_ci,
+		fmt="^",
+		color="#2e8b57",
+		ecolor="#2e8b57",
+		elinewidth=1.6,
+		capsize=3.5,
+		markersize=6.0,
+		zorder=3,
+		label="Within-sector null (mean +/- 1.96 SD)",
+	)
+
+	ax_a.set_yticks(y_pos)
+	ax_a.set_yticklabels(y_labels, fontsize=max(font_size - 2, 8))
+	ax_a.set_xlabel("Correlation (Pearson r)", fontsize=font_size)
+	ax_a.set_title("A. Homophily vs. Permutation Nulls", fontsize=font_size + 1, fontweight="bold")
+	ax_a.tick_params(axis="x", labelsize=max(font_size - 1, 8))
+	ax_a.grid(axis="x", linestyle="--", alpha=0.35)
+	ax_a.spines["top"].set_visible(False)
+	ax_a.spines["right"].set_visible(False)
+	ax_a.legend(fontsize=max(font_size - 3, 8), loc="best", frameon=True)
+
+	# Panel B: Variance decomposition bar chart annotated with within-sector divergence z-score
+	var_metrics: dict[str, float] = _extract_variance_metrics(variance_df)
+	bar_keys: list[str] = ["r2_sector", "r2_occ", "r2_joint"]
+	missing_var: list[str] = [k for k in bar_keys if k not in var_metrics]
+	if missing_var:
+		msg = f"variance_df missing required metrics: {missing_var}"
+		raise ValueError(msg)
+
+	bar_labels: list[str] = [
+		"Sector\n($R^2_{\\mathrm{sector}}$)",
+		"Occupation\n($R^2_{\\mathrm{occ}}$)",
+		"Joint\n($R^2_{\\mathrm{joint}}$)",
+	]
+	bar_values: list[float] = [float(var_metrics[k]) for k in bar_keys]
+	bar_colors: list[str] = ["#3b6998", "#e67e22", "#2e8b57"]
+	x_pos: np.ndarray = np.arange(len(bar_keys), dtype=np.float64)
+
+	bars = ax_b.bar(
+		x_pos, bar_values, width=0.55, color=bar_colors, edgecolor="#222222", linewidth=0.7
+	)
+	max_bar: float = max(bar_values) if bar_values else 0.1
+	y_ceiling: float = max(max_bar * 1.32, 0.1)
+	ax_b.set_ylim(0.0, y_ceiling)
+
+	for bar_patch, val in zip(bars, bar_values, strict=True):
+		ax_b.text(
+			bar_patch.get_x() + bar_patch.get_width() / 2.0,
+			val + y_ceiling * 0.025,
+			f"{val:.3f}",
+			ha="center",
+			va="bottom",
+			fontsize=max(font_size - 1, 8),
+			fontweight="bold",
+		)
+
+	z_score: float = float(var_metrics.get("z_within_sector_divergence", float("nan")))
+	delta_r2: float = float(
+		var_metrics.get(
+			"delta_r2_occ_given_sector", var_metrics["r2_joint"] - var_metrics["r2_sector"]
+		)
+	)
+	annotation_lines: list[str] = [f"Within-sector $\\Delta R^2$ = {delta_r2:.4f}"]
+	if np.isfinite(z_score):
+		annotation_lines.append(f"$z$-score = {z_score:.2f}")
+	ax_b.text(
+		0.04,
+		0.95,
+		"\n".join(annotation_lines),
+		transform=ax_b.transAxes,
+		va="top",
+		ha="left",
+		fontsize=max(font_size - 1, 9),
+		bbox={
+			"boxstyle": "round,pad=0.35",
+			"facecolor": "#f7f9fc",
+			"edgecolor": "#b0c4de",
+		},
+	)
+
+	ax_b.set_xticks(x_pos)
+	ax_b.set_xticklabels(bar_labels, fontsize=max(font_size - 1, 8))
+	ax_b.set_ylabel("Explained Gender Variance ($R^2$)", fontsize=font_size)
+	ax_b.set_title("B. Sector vs. Occupation Variance", fontsize=font_size + 1, fontweight="bold")
+	ax_b.tick_params(axis="y", labelsize=max(font_size - 1, 8))
+	ax_b.grid(axis="y", linestyle="--", alpha=0.35)
+	ax_b.spines["top"].set_visible(False)
+	ax_b.spines["right"].set_visible(False)
+
+	fig.tight_layout()
+	fig.savefig(out_path, dpi=300, bbox_inches="tight")
+	plt.close(fig)
+
+
+def plot_projection_robustness(
+	support_df: pd.DataFrame,
+	bootstrap_df: pd.DataFrame,
+	backbone_df: pd.DataFrame,
+	output_path: Path,
+	figsize: tuple[float, float] = (14.5, 4.8),
+	font_size: int = 11,
+) -> None:
+	"""Plot support sensitivity (Panel A), bootstrap distributions (Panel B), and backbone comparisons (Panel C)."""
+	required_support_cols: set[str] = {
+		"filter_type",
+		"filter_value",
+		"modularity_q",
+		"homophily_r",
+		"ari_vs_baseline",
+	}
+	missing_support: set[str] = required_support_cols - set(support_df.columns)
+	if missing_support:
+		msg: str = f"support_df missing required columns: {sorted(missing_support)}"
+		raise ValueError(msg)
+
+	boot_cols: list[str] = [
+		"modularity_q",
+		"homophily_r",
+		"ari_vs_baseline",
+		"nmi_vs_baseline",
+	]
+	missing_boot: list[str] = [c for c in boot_cols if c not in bootstrap_df.columns]
+	if missing_boot:
+		msg = f"bootstrap_df missing required columns: {missing_boot}"
+		raise ValueError(msg)
+
+	if "method" not in backbone_df.columns:
+		msg = "backbone_df missing required column: 'method'"
+		raise ValueError(msg)
+
+	out_path: Path = Path(output_path)
+	out_path.parent.mkdir(parents=True, exist_ok=True)
+
+	fig, (ax_a, ax_b, ax_c) = plt.subplots(1, 3, figsize=figsize)
+
+	# Panel A: Support sensitivity curves grouped by filter_type
+	metric_specs: list[tuple[str, str, str]] = [
+		("modularity_q", "Modularity Q", "#1f77b4"),
+		("homophily_r", "Homophily r", "#d62728"),
+		("ari_vs_baseline", "ARI vs. base", "#2ca02c"),
+	]
+	filter_styles: list[tuple[str, str, str, str]] = [
+		("min_occ_n", "-", "o", "min_occ_n"),
+		("min_cell_weight", "--", "s", "min_cell_w"),
+	]
+	for filter_type, linestyle, marker, short_tag in filter_styles:
+		sub_df: pd.DataFrame = support_df.loc[support_df["filter_type"] == filter_type].copy()
+		if sub_df.empty:
+			continue
+		sub_df["filter_value"] = pd.to_numeric(sub_df["filter_value"], errors="coerce")
+		sub_df = sub_df.dropna(subset=["filter_value"]).sort_values("filter_value")
+		x_vals: np.ndarray = sub_df["filter_value"].to_numpy(dtype=np.float64)
+		for col, metric_label, color in metric_specs:
+			y_vals: np.ndarray = pd.to_numeric(sub_df[col], errors="coerce").to_numpy(
+				dtype=np.float64
+			)
+			ax_a.plot(
+				x_vals,
+				y_vals,
+				linestyle=linestyle,
+				marker=marker,
+				markersize=5.0,
+				linewidth=1.8,
+				color=color,
+				label=f"{metric_label} ({short_tag})",
+			)
+
+	ax_a.set_xlabel("Filter threshold value", fontsize=font_size)
+	ax_a.set_ylabel("Metric value", fontsize=font_size)
+	ax_a.set_title("A. Support Threshold Sensitivity", fontsize=font_size + 1, fontweight="bold")
+	ax_a.tick_params(labelsize=max(font_size - 1, 8))
+	ax_a.grid(True, linestyle="--", alpha=0.35)
+	ax_a.spines["top"].set_visible(False)
+	ax_a.spines["right"].set_visible(False)
+	ax_a.legend(fontsize=max(font_size - 4, 7), loc="best", frameon=True, ncol=1)
+
+	# Panel B: Bootstrap distribution boxplots
+	boot_labels: list[str] = [
+		"Modularity\nQ",
+		"Homophily\nr",
+		"ARI vs.\nbase",
+		"NMI vs.\nbase",
+	]
+	boot_colors: list[str] = ["#1f77b4", "#d62728", "#2ca02c", "#9467bd"]
+	boot_arrays: list[np.ndarray] = [
+		pd.to_numeric(bootstrap_df[col], errors="coerce").dropna().to_numpy(dtype=np.float64)
+		for col in boot_cols
+	]
+	non_empty_arrays: list[np.ndarray] = [
+		arr if arr.size > 0 else np.array([np.nan], dtype=np.float64) for arr in boot_arrays
+	]
+	bp = ax_b.boxplot(
+		non_empty_arrays,
+		tick_labels=boot_labels,
+		patch_artist=True,
+		showmeans=True,
+		whis=(2.5, 97.5),
+		meanprops={
+			"marker": "D",
+			"markerfacecolor": "white",
+			"markeredgecolor": "#222222",
+			"markersize": 5,
+		},
+		medianprops={"color": "#111111", "linewidth": 1.6},
+	)
+	for patch, color in zip(bp["boxes"], boot_colors, strict=True):
+		patch.set_facecolor(color)
+		patch.set_alpha(0.55)
+		patch.set_edgecolor("#222222")
+
+	ax_b.set_ylabel("Bootstrap distribution (95% whisker)", fontsize=font_size)
+	ax_b.set_title("B. Respondent Bootstrap Stability", fontsize=font_size + 1, fontweight="bold")
+	ax_b.tick_params(labelsize=max(font_size - 1, 8))
+	ax_b.grid(axis="y", linestyle="--", alpha=0.35)
+	ax_b.spines["top"].set_visible(False)
+	ax_b.spines["right"].set_visible(False)
+
+	# Panel C: Backbone comparison grouped horizontal bars
+	bb_plot: pd.DataFrame = backbone_df.iloc[::-1].reset_index(drop=True)
+	candidate_metrics: list[tuple[str, str, str]] = [
+		("edge_recall_vs_hidalgo", "Edge recall", "#17becf"),
+		("edge_jaccard_vs_hidalgo", "Edge Jaccard", "#7f7f7f"),
+		("modularity_q", "Modularity Q", "#1f77b4"),
+		("homophily_r", "Homophily r", "#d62728"),
+	]
+	active_metrics: list[tuple[str, str, str]] = [
+		item for item in candidate_metrics if item[0] in bb_plot.columns
+	]
+	if not active_metrics:
+		msg = "backbone_df must contain at least one comparison metric column."
+		raise ValueError(msg)
+
+	y_methods: np.ndarray = np.arange(len(bb_plot), dtype=np.float64)
+	n_metrics: int = len(active_metrics)
+	bar_height: float = 0.8 / float(n_metrics)
+	for idx, (col, label, color) in enumerate(active_metrics):
+		offset: float = (float(idx) - float(n_metrics - 1) / 2.0) * bar_height
+		vals: np.ndarray = pd.to_numeric(bb_plot[col], errors="coerce").to_numpy(dtype=np.float64)
+		ax_c.barh(
+			y_methods + offset,
+			vals,
+			height=bar_height,
+			color=color,
+			alpha=0.88,
+			edgecolor="#222222",
+			linewidth=0.5,
+			label=label,
+		)
+
+	ax_c.set_yticks(y_methods)
+	ax_c.set_yticklabels(
+		[str(m) for m in bb_plot["method"].tolist()], fontsize=max(font_size - 2, 8)
+	)
+	ax_c.set_xlabel("Metric value", fontsize=font_size)
+	ax_c.set_title("C. Backbone Method Comparison", fontsize=font_size + 1, fontweight="bold")
+	ax_c.tick_params(axis="x", labelsize=max(font_size - 1, 8))
+	ax_c.grid(axis="x", linestyle="--", alpha=0.35)
+	ax_c.spines["top"].set_visible(False)
+	ax_c.spines["right"].set_visible(False)
+	ax_c.legend(fontsize=max(font_size - 3, 7), loc="best", frameon=True)
+
+	fig.tight_layout()
+	fig.savefig(out_path, dpi=300, bbox_inches="tight")
+	plt.close(fig)
+

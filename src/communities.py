@@ -4,7 +4,9 @@ Community detection utilities.
 
 import networkx as nx
 import numpy as np
+import numpy.typing as npt
 from networkx.algorithms.community import louvain_communities, modularity
+from scipy.special import comb
 
 
 def local_modularity_weighted(
@@ -93,3 +95,65 @@ def best_louvain_partition_random(
 			best_resolution = float(resolution)
 
 	return best_partition, best_score, best_resolution
+
+
+def compute_ari_nmi(
+	partition_a: dict[int, int],
+	partition_b: dict[int, int],
+) -> tuple[float, float]:
+	"""Compute Adjusted Rand Index and Normalized Mutual Information over shared active nodes."""
+	shared_nodes: list[int] = sorted(
+		node
+		for node in (partition_a.keys() & partition_b.keys())
+		if partition_a[node] != -1 and partition_b[node] != -1
+	)
+	n_shared: int = len(shared_nodes)
+	if n_shared < 2:
+		return (0.0, 0.0)
+
+	labels_a: npt.NDArray[np.intp] = np.asarray(
+		[partition_a[node] for node in shared_nodes], dtype=np.intp
+	)
+	labels_b: npt.NDArray[np.intp] = np.asarray(
+		[partition_b[node] for node in shared_nodes], dtype=np.intp
+	)
+
+	_, idx_a, counts_a = np.unique(labels_a, return_inverse=True, return_counts=True)
+	_, idx_b, counts_b = np.unique(labels_b, return_inverse=True, return_counts=True)
+
+	k_a: int = int(counts_a.size)
+	k_b: int = int(counts_b.size)
+
+	contingency: npt.NDArray[np.intp] = np.bincount(
+		idx_a * k_b + idx_b, minlength=k_a * k_b
+	).reshape(k_a, k_b)
+
+	# Both single-cluster or identical up to relabeling (every cluster maps 1-to-1)
+	if (k_a == 1 and k_b == 1) or (k_a == k_b and int(np.count_nonzero(contingency)) == k_a):
+		return (1.0, 1.0)
+
+	p_a: npt.NDArray[np.float64] = counts_a.astype(np.float64) / float(n_shared)
+	p_b: npt.NDArray[np.float64] = counts_b.astype(np.float64) / float(n_shared)
+	h_a: float = float(-np.sum(p_a * np.log(p_a)))
+	h_b: float = float(-np.sum(p_b * np.log(p_b)))
+	h_sum: float = h_a + h_b
+	if h_sum <= 0.0:
+		return (0.0, 0.0)
+
+	sum_comb_c: float = float(np.sum(comb(contingency, 2)))
+	sum_comb_a: float = float(np.sum(comb(counts_a, 2)))
+	sum_comb_b: float = float(np.sum(comb(counts_b, 2)))
+	total_comb: float = float(comb(n_shared, 2))
+
+	expected_index: float = (sum_comb_a * sum_comb_b) / total_comb
+	max_index: float = 0.5 * (sum_comb_a + sum_comb_b)
+	ari_denom: float = max_index - expected_index
+	ari: float = (sum_comb_c - expected_index) / ari_denom if ari_denom != 0.0 else 0.0
+
+	nz_i, nz_j = np.nonzero(contingency)
+	p_ij: npt.NDArray[np.float64] = contingency[nz_i, nz_j].astype(np.float64) / float(n_shared)
+	p_i_p_j: npt.NDArray[np.float64] = p_a[nz_i] * p_b[nz_j]
+	mi: float = max(0.0, float(np.sum(p_ij * np.log(p_ij / p_i_p_j))))
+	nmi: float = max(0.0, min(1.0, (2.0 * mi) / h_sum))
+
+	return (float(ari), float(nmi))
