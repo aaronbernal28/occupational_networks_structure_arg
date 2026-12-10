@@ -17,6 +17,7 @@ rule homophily_validation:
 		n_perms = config["validation"]["n_perms"],
 		min_occ_counts = config["validation"]["min_occ_counts"],
 		min_cell_weights = config["validation"]["min_cell_weights"],
+		dpi = config["plot"]["dpi"],
 	threads: 1
 	script:
 		"../scripts/17_homophily_validation.py"

@@ -11,6 +11,7 @@ include: "rules/06_projection.smk"
 include: "rules/14_correlation.smk"
 include: "rules/17_homophily_validation.smk"
 include: "rules/18_projection_validation.smk"
+include: "rules/19_validation_diagnostics.smk"
 
 
 rule all:
@@ -38,3 +39,9 @@ rule validation:
 		config["paths"]["validation"]["bootstrap_edges"],
 		config["paths"]["validation"]["backbone_comparison"],
 		config["paths"]["images"]["projection_robustness"],
+		config["paths"]["validation"]["intrasector_examples"],
+		config["paths"]["validation"]["bicm_pvalues_summary"],
+		config["paths"]["images"]["cross_survey_homophily"],
+		config["paths"]["images"]["intrasector_gender_divergence"],
+		config["paths"]["images"]["sparsity_bootstrap_retention"],
+		config["paths"]["images"]["bicm_fdr_diagnostics"],

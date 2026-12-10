@@ -25,6 +25,7 @@ rule projection_validation:
 		min_cell_weights = config["validation"]["min_cell_weights"],
 		disparity_alphas = config["validation"]["disparity_alphas"],
 		bicm_alpha = config["validation"]["bicm_alpha"],
+		dpi = config["plot"]["dpi"],
 	threads: workflow.cores
 	script:
 		"../scripts/18_projection_validation.py"
