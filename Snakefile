@@ -9,6 +9,8 @@ include: "rules/00_prepare.smk"
 include: "rules/02_bipartite.smk"
 include: "rules/06_projection.smk"
 include: "rules/14_correlation.smk"
+include: "rules/17_homophily_validation.smk"
+include: "rules/18_projection_validation.smk"
 
 
 rule all:
@@ -22,3 +24,17 @@ rule all:
 		config["paths"]["images"]["community_dist"],
 		config["paths"]["images"]["female_pct"],
 		config["paths"]["images"]["edge_correlation"],
+
+
+rule validation:
+	"""Target rule producing all gender homophily and projection robustness validation artifacts."""
+	input:
+		config["paths"]["validation"]["homophily_specs"],
+		config["paths"]["validation"]["variance_decomp"],
+		config["paths"]["images"]["homophily_validation"],
+		config["paths"]["validation"]["sparsity_audit"],
+		config["paths"]["validation"]["support_sensitivity"],
+		config["paths"]["validation"]["bootstrap_summary"],
+		config["paths"]["validation"]["bootstrap_edges"],
+		config["paths"]["validation"]["backbone_comparison"],
+		config["paths"]["images"]["projection_robustness"],
