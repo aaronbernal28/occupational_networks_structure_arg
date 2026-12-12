@@ -23,22 +23,10 @@ paths:
     age_mean: "images/06_ciuo_age_mean.png"
     public_sector_pct: "images/06_ciuo_public_sector_pct.png"
     edge_correlation: "images/14_ciuo_edge_correlation.png"
-    homophily_validation: "images/17_homophily_validation.png"
-    projection_robustness: "images/18_projection_robustness.png"
-    cross_survey_homophily: "images/19_cross_survey_homophily.png"
-    intrasector_gender_divergence: "images/19_intrasector_gender_divergence.png"
-    sparsity_bootstrap_retention: "images/19_sparsity_and_bootstrap_retention.png"
-    bicm_fdr_diagnostics: "images/19_bicm_fdr_diagnostics.png"
-  validation:
-    homophily_specs: "data/validation/17_homophily_specifications.csv"
-    variance_decomp: "data/validation/17_variance_decomposition.csv"
-    sparsity_audit: "data/validation/18_sparsity_audit.csv"
-    support_sensitivity: "data/validation/18_support_sensitivity.csv"
-    bootstrap_summary: "data/validation/18_bootstrap_summary.csv"
-    bootstrap_edges: "data/validation/18_bootstrap_edge_retention.csv"
-    backbone_comparison: "data/validation/18_backbone_comparison.csv"
-    intrasector_examples: "data/validation/19_intrasector_examples.csv"
-    bicm_pvalues_summary: "data/validation/19_bicm_pvalues_summary.csv"
+  simulation:
+    samples_dir: "data/simulations/homophily/samples"
+    all_samples: "data/simulations/homophily/homophily_samples.csv"
+    summary: "data/simulations/homophily/homophily_summary.csv"
 
 seeds:
   bipartite_seed: 28
@@ -56,13 +44,7 @@ plot:
     - 6
     - 7
 
-validation:
+homophily_simulation:
   seed: 42
-  n_perms: 1000
-  n_bootstrap: 200
-  bootstrap_louvain_samples: 1
-  bootstrap_louvain_resolution: 1.0
-  min_occ_counts: [1, 5, 10, 20]
-  min_cell_weights: [1, 2, 3, 5]
-  disparity_alphas: [0.01, 0.05, 0.10]
-  bicm_alpha: 0.05
+  n_samples: 1000
+  quantiles: [0.025, 0.05, 0.25, 0.5, 0.75, 0.95, 0.975]

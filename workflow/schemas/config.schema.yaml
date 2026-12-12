@@ -5,7 +5,7 @@ required:
   - paths
   - seeds
   - plot
-  - validation
+  - homophily_simulation
 properties:
   paths:
     type: object
@@ -14,7 +14,7 @@ properties:
       - processed
       - gephi
       - images
-      - validation
+      - simulation
     properties:
       raw:
         type: object
@@ -71,12 +71,6 @@ properties:
           - age_mean
           - public_sector_pct
           - edge_correlation
-          - homophily_validation
-          - projection_robustness
-          - cross_survey_homophily
-          - intrasector_gender_divergence
-          - sparsity_bootstrap_retention
-          - bicm_fdr_diagnostics
         properties:
           top_caes:
             type: string
@@ -98,48 +92,18 @@ properties:
             type: string
           edge_correlation:
             type: string
-          homophily_validation:
-            type: string
-          projection_robustness:
-            type: string
-          cross_survey_homophily:
-            type: string
-          intrasector_gender_divergence:
-            type: string
-          sparsity_bootstrap_retention:
-            type: string
-          bicm_fdr_diagnostics:
-            type: string
-      validation:
+      simulation:
         type: object
         required:
-          - homophily_specs
-          - variance_decomp
-          - sparsity_audit
-          - support_sensitivity
-          - bootstrap_summary
-          - bootstrap_edges
-          - backbone_comparison
-          - intrasector_examples
-          - bicm_pvalues_summary
+          - samples_dir
+          - all_samples
+          - summary
         properties:
-          homophily_specs:
+          samples_dir:
             type: string
-          variance_decomp:
+          all_samples:
             type: string
-          sparsity_audit:
-            type: string
-          support_sensitivity:
-            type: string
-          bootstrap_summary:
-            type: string
-          bootstrap_edges:
-            type: string
-          backbone_comparison:
-            type: string
-          intrasector_examples:
-            type: string
-          bicm_pvalues_summary:
+          summary:
             type: string
   seeds:
     type: object
@@ -183,53 +147,25 @@ properties:
         items:
           type: integer
           minimum: 0
-  validation:
+  homophily_simulation:
     type: object
     required:
       - seed
-      - n_perms
-      - n_bootstrap
-      - bootstrap_louvain_samples
-      - bootstrap_louvain_resolution
-      - min_occ_counts
-      - min_cell_weights
-      - disparity_alphas
-      - bicm_alpha
+      - n_samples
+      - quantiles
     properties:
       seed:
         type: integer
-      n_perms:
+      n_samples:
         type: integer
         minimum: 1
-      n_bootstrap:
-        type: integer
-        minimum: 1
-      bootstrap_louvain_samples:
-        type: integer
-        minimum: 1
-      bootstrap_louvain_resolution:
-        type: number
-        exclusiveMinimum: 0
-      min_occ_counts:
-        type: array
-        minItems: 1
-        items:
-          type: integer
-          minimum: 1
-      min_cell_weights:
-        type: array
-        minItems: 1
-        items:
-          type: integer
-          minimum: 1
-      disparity_alphas:
+      quantiles:
         type: array
         minItems: 1
         items:
           type: number
-          exclusiveMinimum: 0
+          minimum: 0
           maximum: 1
-      bicm_alpha:
-        type: number
-        exclusiveMinimum: 0
-        maximum: 1
+  n_samples:
+    type: integer
+    minimum: 1
