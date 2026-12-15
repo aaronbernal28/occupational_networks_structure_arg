@@ -71,7 +71,6 @@ def _run_pipeline(
 		target_partition=0,
 		weight_function=gc.weighted_hidalgo_proximity_weight,
 	)
-	ciuo_projection = gc.graph_sort_nodes_by_id(ciuo_projection)
 	projection_metrics: dict[str, int | float | None] = metrics.summarize_graph(ciuo_projection)
 	metrics.log_graph_metrics("CIUO Hidalgo projection", projection_metrics)
 
