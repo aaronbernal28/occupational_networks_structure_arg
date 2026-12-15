@@ -38,11 +38,10 @@ def louvain_partition(
 	graph: nx.Graph, resolution: float = 1.0, seed: int = 28
 ) -> tuple[dict[int, int], float]:
 	"""
-	Run Louvain and return the partition map (sorted by descending local modularity) plus modularity.
+	Run Louvain and return the partition map plus modularity.
 	"""
-	communities_list: list[set[int]] = sorted(
-		louvain_communities(graph, weight="weight", resolution=resolution, seed=seed),
-		key=lambda c: (-local_modularity_weighted(graph, c, gamma=1.0), -len(c), min(c)),
+	communities_list: list[set[int]] = list(
+		louvain_communities(graph, weight="weight", resolution=resolution, seed=seed)
 	)
 
 	# Convert to dict format: node -> community_id
@@ -58,16 +57,17 @@ def louvain_partition(
 def best_louvain_partition_random(
 	graph: nx.Graph,
 	seed: int = 28,
-	n_samples: int = 50,
+	n_samples: int = 20,
 	min_resolution: float = 0.5,
 	max_resolution: float = 5.0,
 ) -> tuple[dict[int, int] | None, float, float | None]:
 	"""
 	Find the best Louvain partition by random sampling of resolution values.
+
 	Args:
 		graph: The graph to partition
 		seed: Random seed for reproducibility
-		n_samples: Number of random resolution values to sample (default 50)
+		n_samples: Number of random resolution values to sample (default 20)
 		min_resolution: Minimum resolution value (default 0.5)
 		max_resolution: Maximum resolution value (default 5.0)
 

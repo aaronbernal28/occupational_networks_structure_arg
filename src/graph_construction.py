@@ -31,11 +31,10 @@ def build_bipartite_graph(
 	"""
 	Build the bipartite graph from the merged ENES dataframe.
 	"""
-	# Define node sets in deterministic sorted order
-	caes_nodes: list[Any] = sorted(set(enes_df[caes_id].unique()))
-	ciuo_nodes: list[Any] = sorted(set(enes_df[ciuo_id].unique()))
+	caes_nodes: set[Any] = set(enes_df[caes_id].unique())
+	ciuo_nodes: set[Any] = set(enes_df[ciuo_id].unique())
 
-	assert set(caes_nodes) & set(ciuo_nodes) == set(), "CAES and CIUO IDs must be disjoint."
+	assert caes_nodes & ciuo_nodes == set(), "CAES and CIUO IDs must be disjoint."
 
 	# Build bipartite graph
 	graph: nx.Graph = nx.Graph()
@@ -55,7 +54,7 @@ def build_bipartite_graph(
 	)
 
 	assert nx.is_bipartite(graph), "Constructed graph is not bipartite."
-	return graph_sort_nodes_by_id(graph)
+	return graph
 
 
 def build_biadjacency(
@@ -88,9 +87,9 @@ def generic_weighted_projected_graph(
 	weight_function: Callable[..., float] | None = None,
 ) -> nx.Graph:
 	"""Weighted projection onto a bipartite partition using a custom weight function."""
-	nodes: list[Any] = sorted(
+	nodes: list[Any] = [
 		node for node in graph.nodes if graph.nodes[node].get("bipartite") == target_partition
-	)
+	]
 	return nx.bipartite.generic_weighted_projected_graph(graph, nodes, weight_function)
 
 
