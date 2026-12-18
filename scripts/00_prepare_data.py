@@ -30,8 +30,12 @@ def main():
 	# Generate exploratory data analysis plots
 	print(f"Generating exploratory plots in {cfg.IMAGE_DIR}...")
 	if "caeslabel" in datasets["caes_nodes"].columns:
+		caes_plot_df = datasets["caes_nodes"].copy()
+		caes_plot_df["caeslabel"] = caes_plot_df["caeslabel"].replace(
+			{"Transporte de pasajeros": "Passenger transport"}
+		)
 		pl.plot_top_n_bar(
-			df=datasets["caes_nodes"],
+			df=caes_plot_df,
 			label_col="caeslabel",
 			val_col="n_obs",
 			color_col=None,

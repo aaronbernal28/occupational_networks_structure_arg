@@ -85,7 +85,7 @@ def _run_pipeline(
 	group_map: dict[int, str] = nodelist_ciuo_df[group_col].to_dict()
 
 	# Custom palette for the CIUO 3-category projection
-	palette_tail: list[tuple[float, float, float]] = list(sns.color_palette())[-3:]
+	palette_tail: list[tuple[float, float, float]] = list(sns.color_palette())[-3:][::-1]
 	group_labels: list[str] = sorted(set(group_map.values()))
 	blue_label: str = "Blue-collar worker"
 	group_color_map: dict[str, str | tuple[float, float, float]] = {}
@@ -182,11 +182,11 @@ def _run_pipeline(
 		title=None,
 		output_path=fig_community_dist_path,
 		palette=JAMA_PALETTE,
-		legend_title="1D categories ISCO",
+		legend_title="ISCO-08 Major Groups",
 		figsize=cfg.STACKED_FIGSIZE,
 		font_size=cfg.PLOT_FONT_SIZE,
 		save=True,
-		percentage=True,
+		percentage=False,
 	)
 	print(f"Saved CIUO community distribution to {fig_community_dist_path}")
 
