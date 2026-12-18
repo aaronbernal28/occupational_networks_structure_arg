@@ -16,7 +16,7 @@ import seaborn as sns
 import textwrap
 LIGTHGRAY = "#a8a8a8"
 
-plt.rcParams.update({"figure.dpi": 100, "savefig.dpi": 100})
+plt.rcParams.update({"figure.dpi": 100, "savefig.dpi": 300})
 
 
 def _mean_edge_color(color_u, color_v):
@@ -946,6 +946,7 @@ def plot_stacked_by_group(
 		ax = ct.plot(kind='barh', stacked=True, figsize=figsize, width=0.8)
 
 	ax.set_xlabel('Percentage (%)' if percentage else 'Occupations', fontsize=font_size)
+	ax.set_ylabel("Communities", fontsize=font_size)
 	ax.set_title(title, fontsize=font_size + 1)
 	ax.tick_params(axis='both', labelsize=font_size - 1)
 	ax.set_xlim(0, 100 if percentage else None)
@@ -1060,7 +1061,7 @@ def plot_backbone_weight_histogram(
 	
 	plt.tight_layout()
 	if save:
-		plt.savefig(output_path, dpi=300, bbox_inches='tight')
+		plt.savefig(output_path, bbox_inches='tight')
 		plt.close()
 	else:
 		plt.show()
@@ -1131,12 +1132,16 @@ def plot_top_n_bar(
 	) -> None:
 	if val_col not in df.columns or label_col not in df.columns:
 		return
-	top_df = df.nlargest(top_n, val_col)
+	agg_spec = {val_col: "sum"}
+	if color_col is not None and color_col in df.columns:
+		agg_spec[color_col] = "first"
+	grouped_df = df.groupby(label_col, as_index=False).agg(agg_spec)
+	top_df = grouped_df.nlargest(top_n, val_col).sort_values(val_col, ascending=False)
 
 	palette_by_label = {}
 	for _, row in top_df.iterrows():
 		label = row[label_col]
-		if color_col in top_df.columns:
+		if color_col is not None and color_col in top_df.columns:
 			palette_by_label[label] = ut.parse_color(row[color_col])
 		else:
 			palette_by_label[label] = "steelblue"
@@ -1150,6 +1155,7 @@ def plot_top_n_bar(
 		dodge=False,
 		palette=palette_by_label,
 		legend=False,
+		errorbar=None,
 	)
 	plt.title(title, fontsize=font_size + 1)
 	plt.xlabel(xlabel, fontsize=font_size)
@@ -1166,7 +1172,7 @@ def plot_top_n_bar(
 
 	plt.tight_layout()
 	if save:
-		plt.savefig(output_path, dpi=300, bbox_inches='tight')
+		plt.savefig(output_path, bbox_inches='tight')
 		plt.close()
 	else:
 		plt.show()
